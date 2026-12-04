@@ -35,6 +35,7 @@ import {
 import { X } from 'lucide-react'
 import { copy } from '@/lib/copy'
 import { SlideRenderer, type Slide } from '@/components/slides'
+import { useHaptics } from '@/hooks/use-haptics'
 import type { OccasionTheme } from '@/templates'
 
 const DEFAULT_DURATION_MS = 6000
@@ -50,6 +51,7 @@ export type StoryViewerProps = {
 
 export function StoryViewer({ slides, theme, onClose }: StoryViewerProps) {
   const reduceMotion = useReducedMotion()
+  const haptic = useHaptics()
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -69,16 +71,19 @@ export function StoryViewer({ slides, theme, onClose }: StoryViewerProps) {
   const goNext = useCallback(() => {
     setIndex((i) => {
       if (i >= slides.length - 1) {
+        haptic('soft')
         onClose?.()
         return i
       }
+      haptic('tap')
       return i + 1
     })
-  }, [slides.length, onClose])
+  }, [slides.length, onClose, haptic])
 
   const goPrev = useCallback(() => {
+    haptic('tap')
     setIndex((i) => Math.max(0, i - 1))
-  }, [])
+  }, [haptic])
 
   // Reset progress + paused when the slide changes. We use React's
   // "adjust state during render" pattern (setState during render is allowed

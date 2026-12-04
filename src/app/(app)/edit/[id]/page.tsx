@@ -47,6 +47,7 @@ import { SlideList } from '@/components/editor/slide-list'
 import { SlideEditor, type SlideEditorChange } from '@/components/editor/slide-editor'
 import { ThemePicker } from '@/components/editor/theme-picker'
 import { StoryViewer } from '@/components/viewer/story-viewer'
+import { ShareSheet } from '@/components/common/share-sheet'
 import {
   EmptyState,
   ErrorState,
@@ -124,6 +125,7 @@ export default function EditWrappedPage() {
   const [selectedSlideId, setSelectedSlideId] = React.useState<string | null>(null)
   const [saveStatus, setSaveStatus] = React.useState<SaveStatus>('idle')
   const [previewOpen, setPreviewOpen] = React.useState(false)
+  const [shareOpen, setShareOpen] = React.useState(false)
   const [mobileListOpen, setMobileListOpen] = React.useState(false)
 
   // ─── Autosave refs ────────────────────────────────────────────────────
@@ -383,11 +385,14 @@ export default function EditWrappedPage() {
             <span className="hidden sm:inline">{copy.editor.preview}</span>
           </Button>
 
-          <Button asChild type="button" variant="outline" size="sm">
-            <Link href={`/w/${wrapped.shareSlug}`} target="_blank" rel="noreferrer">
-              <Share2 className="h-4 w-4" />
-              <span className="hidden sm:inline">{copy.editor.share}</span>
-            </Link>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShareOpen(true)}
+          >
+            <Share2 className="h-4 w-4" />
+            <span className="hidden sm:inline">{copy.editor.share}</span>
           </Button>
         </div>
       </div>
@@ -515,6 +520,14 @@ export default function EditWrappedPage() {
           onClose={() => setPreviewOpen(false)}
         />
       ) : null}
+
+      {/* Share sheet (QR + copy + WhatsApp + email) */}
+      <ShareSheet
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        url={typeof window !== 'undefined' ? `${window.location.origin}/w/${wrapped.shareSlug}` : `/w/${wrapped.shareSlug}`}
+        title={wrapped.title}
+      />
     </div>
   )
 }

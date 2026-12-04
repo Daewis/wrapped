@@ -33,6 +33,7 @@ import type { Slide, SlideMedia } from '@/components/slides'
 import type { SlideType } from '@/lib/validators/slides'
 import { StoryViewer } from '@/components/viewer/story-viewer'
 import { Countdown } from '@/components/viewer/countdown'
+import { UnwrappingOverlay } from '@/components/viewer/unwrapping-overlay'
 import { ErrorState } from '@/components/common/states'
 import { Logo } from '@/components/common/logo'
 import { Button } from '@/components/ui/button'
@@ -45,6 +46,16 @@ export function PublicWrappedClient({ slug }: { slug: string }) {
   const router = useRouter()
   const query = usePublicWrapped(slug)
   const [started, setStarted] = React.useState(false)
+  const [unwrapping, setUnwrapping] = React.useState(false)
+
+  const startWithUnwrapping = React.useCallback(() => {
+    setUnwrapping(true)
+  }, [])
+
+  const onUnwrapDone = React.useCallback(() => {
+    setUnwrapping(false)
+    setStarted(true)
+  }, [])
 
   // ─── Loading ──────────────────────────────────────────────────────────
   if (query.isLoading) {
@@ -110,22 +121,28 @@ export function PublicWrappedClient({ slug }: { slug: string }) {
   // If the user already clicked Start, mount the full-screen viewer.
   if (started && slides.length > 0) {
     return (
-      <StoryViewer
-        slides={slides}
-        theme={theme}
-        onClose={() => router.push('/')}
-      />
+      <>
+        <StoryViewer
+          slides={slides}
+          theme={theme}
+          onClose={() => router.push('/')}
+        />
+        <UnwrappingOverlay active={unwrapping} theme={theme} onDone={onUnwrapDone} />
+      </>
     )
   }
 
   return (
-    <PreviewScreen
-      wrapped={wrapped}
-      theme={theme}
-      occasionName={occasionName}
-      onStart={() => setStarted(true)}
-      hasSlides={slides.length > 0}
-    />
+    <>
+      <PreviewScreen
+        wrapped={wrapped}
+        theme={theme}
+        occasionName={occasionName}
+        onStart={startWithUnwrapping}
+        hasSlides={slides.length > 0}
+      />
+      <UnwrappingOverlay active={unwrapping} theme={theme} onDone={onUnwrapDone} />
+    </>
   )
 }
 

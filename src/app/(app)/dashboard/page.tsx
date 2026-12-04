@@ -37,6 +37,7 @@ import {
   ErrorState,
   LoadingState,
 } from '@/components/common/states'
+import { InstallPrompt } from '@/components/pwa/install-prompt'
 
 export default function DashboardPage() {
   const router = useRouter()
@@ -142,6 +143,11 @@ export default function DashboardPage() {
           ))}
         </div>
       )}
+
+      {/* PWA install prompt — only renders when the browser has fired
+          beforeinstallprompt (i.e. the app is installable and not yet
+          installed). Mounted here so it doesn't nag landing-page visitors. */}
+      <InstallPrompt />
     </div>
   )
 }

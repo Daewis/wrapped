@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { motion, useReducedMotion } from 'framer-motion'
+import * as React from 'react'
+import { motion, useReducedMotion, useScroll, useTransform, useSpring } from 'framer-motion'
 import {
   ArrowRight,
   Sparkles,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react'
 import { Logo } from '@/components/common/logo'
 import { ThemeToggle } from '@/components/common/theme-toggle'
+import { AmbientParticles } from '@/components/common/ambient-particles'
 import { copy } from '@/lib/copy'
 import { templateList } from '@/templates'
 
@@ -31,6 +33,12 @@ export default function Landing() {
   // but still render the content (motion respects `reduce` automatically
   // for transforms, but we also short-circuit delays).
   const anim = reduce ? { hidden: { opacity: 1 }, visible: { opacity: 1 } } : fadeUp
+
+  // Hero parallax — moves the gradient blobs + particles subtly with scroll.
+  const { scrollY } = useScroll()
+  const rawY = useTransform(scrollY, [0, 600], [0, reduce ? 0 : 120])
+  const blobY = useSpring(rawY, { stiffness: 80, damping: 20 })
+  const heroTextY = useTransform(scrollY, [0, 600], [0, reduce ? 0 : -30])
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -60,16 +68,26 @@ export default function Landing() {
       <main className="flex-1">
         {/* ─── Hero ──────────────────────────────────────────────── */}
         <section className="relative overflow-hidden">
-          {/* Ambient gradient blobs — purely decorative, low opacity */}
-          <div
+          {/* Ambient gradient blobs — parallax on scroll */}
+          <motion.div
             aria-hidden
+            style={{ y: blobY }}
             className="pointer-events-none absolute inset-0 opacity-60"
-            style={{
-              background:
-                'radial-gradient(60% 50% at 20% 10%, rgba(124,92,255,0.25), transparent 60%), radial-gradient(50% 50% at 90% 30%, rgba(255,92,138,0.20), transparent 60%), radial-gradient(40% 40% at 50% 100%, rgba(255,200,87,0.12), transparent 60%)',
-            }}
-          />
-          <div className="relative mx-auto max-w-6xl px-4 sm:px-6 pt-16 pb-20 sm:pt-24 sm:pb-32">
+          >
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(60% 50% at 20% 10%, rgba(124,92,255,0.25), transparent 60%), radial-gradient(50% 50% at 90% 30%, rgba(255,92,138,0.20), transparent 60%), radial-gradient(40% 40% at 50% 100%, rgba(255,200,87,0.12), transparent 60%)',
+              }}
+            />
+          </motion.div>
+          {/* Drifting particles — "stars" feel for the year-in-review hero */}
+          <AmbientParticles occasion="stars" className="opacity-70" />
+          <motion.div
+            style={{ y: heroTextY }}
+            className="relative mx-auto max-w-6xl px-4 sm:px-6 pt-16 pb-20 sm:pt-24 sm:pb-32"
+          >
             <motion.p
               custom={0}
               variants={anim}
@@ -137,7 +155,7 @@ export default function Landing() {
             >
               {copy.landing.hero.reassurance}
             </motion.p>
-          </div>
+          </motion.div>
         </section>
 
         {/* ─── Occasions ─────────────────────────────────────────── */}

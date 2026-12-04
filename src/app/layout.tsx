@@ -1,9 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Fraunces } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Providers } from "@/components/providers";
+import { PwaProvider } from "@/components/pwa/pwa-provider";
+import { PageTransition } from "@/components/common/page-transition";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -23,6 +25,21 @@ export const metadata: Metadata = {
     "Make someone feel something in 60 seconds. Wrapped turns your photos, videos, music, and words into a beautiful story-style experience, then sends it through a link.",
   keywords: ["wrapped", "year in review", "story", "time capsule", "gift", "occasions"],
   authors: [{ name: "Wrapped" }],
+  manifest: "/manifest.json",
+  applicationName: "Wrapped",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Wrapped",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/favicon.svg", type: "image/svg+xml" },
+      { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
   openGraph: {
     title: "Wrapped — Turn your year into a story",
     description:
@@ -38,6 +55,16 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0B0B14" },
+    { media: "(prefers-color-scheme: light)", color: "#FBFAF7" },
+  ],
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -49,10 +76,12 @@ export default function RootLayout({
         className={`${inter.variable} ${fraunces.variable} antialiased bg-background text-foreground`}
       >
         <ThemeProvider>
-          <Providers>
-            {children}
-            <Toaster />
-          </Providers>
+          <PwaProvider>
+            <Providers>
+              <PageTransition>{children}</PageTransition>
+              <Toaster />
+            </Providers>
+          </PwaProvider>
         </ThemeProvider>
       </body>
     </html>
