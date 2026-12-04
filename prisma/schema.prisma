@@ -34,6 +34,11 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  // Spotify OAuth tokens (nullable — only set if the user connects Spotify)
+  spotifyAccessToken  String?
+  spotifyRefreshToken String?
+  spotifyExpiresAt    DateTime?
+
   ownedWrappeds Wrapped[] @relation("OwnerWrappeds")
   accounts  Account[]
   sessions  Session[]
@@ -100,6 +105,12 @@ model Wrapped {
   coverMediaUrl   String?
   coverMediaPublicId String?
   backgroundMusicUrl String?
+
+  // Scheduled send — owner picks when the "delivered" email goes out.
+  // Different from the time capsule: a scheduled-send wrapped is fully
+  // viewable immediately, the email just waits. Null = no schedule.
+  scheduledSendAt DateTime?
+  scheduledSendTo String? // comma-separated recipient emails
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

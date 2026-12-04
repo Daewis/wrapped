@@ -52,6 +52,8 @@ export type WrappedDTO = {
   inviteToken: string | null
   coverMediaUrl: string | null
   backgroundMusicUrl: string | null
+  scheduledSendAt: Date | null
+  scheduledSendTo: string | null
   createdAt: Date
   updatedAt: Date
   slides?: SlideDTO[]
@@ -78,6 +80,8 @@ export function toWrappedDTO<W extends { slides?: Slide[] } | Record<string, nev
     inviteToken: w.inviteToken,
     coverMediaUrl: w.coverMediaUrl,
     backgroundMusicUrl: w.backgroundMusicUrl,
+    scheduledSendAt: w.scheduledSendAt,
+    scheduledSendTo: w.scheduledSendTo,
     createdAt: w.createdAt,
     updatedAt: w.updatedAt,
     ...(includeSlides && w.slides

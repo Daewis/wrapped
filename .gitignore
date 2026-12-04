@@ -60,9 +60,13 @@ prisma/dev.db
 /tool-results/
 /tests/
 /examples/
-/mini-services/
 /download/
 Caddyfile
+
+# Mini-services ARE part of the project (watch-together WebSocket server, etc.)
+# Only ignore their node_modules + build artifacts.
+/mini-services/*/node_modules/
+/mini-services/*/dist/
 
 # Skills directory (third-party skill packs, not project source)
 /skills/

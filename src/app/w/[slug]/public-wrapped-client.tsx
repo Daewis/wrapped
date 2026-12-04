@@ -31,7 +31,7 @@ import { getTemplate, type OccasionTheme } from '@/templates'
 import type { WrappedDTO, SlideDTO } from '@/lib/dto'
 import type { Slide, SlideMedia } from '@/components/slides'
 import type { SlideType } from '@/lib/validators/slides'
-import { StoryViewer } from '@/components/viewer/story-viewer'
+import { StoryViewer, soundscapeForOccasion } from '@/components/viewer/story-viewer'
 import { Countdown } from '@/components/viewer/countdown'
 import { UnwrappingOverlay } from '@/components/viewer/unwrapping-overlay'
 import { ErrorState } from '@/components/common/states'
@@ -126,6 +126,8 @@ export function PublicWrappedClient({ slug }: { slug: string }) {
           slides={slides}
           theme={theme}
           onClose={() => router.push('/')}
+          slug={slug}
+          soundscape={soundscapeForOccasion(wrapped.occasion)}
         />
         <UnwrappingOverlay active={unwrapping} theme={theme} onDone={onUnwrapDone} />
       </>

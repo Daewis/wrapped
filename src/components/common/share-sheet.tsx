@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { QRCodeCanvas } from 'qrcode.react'
-import { Check, Copy, Mail, MessageCircle, Share2, X } from 'lucide-react'
+import { Check, Clock, Copy, Loader2, Mail, MessageCircle, Share2, X } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { copy as copyText } from '@/lib/copy'
 import { useToast } from '@/hooks/use-toast'
@@ -28,6 +28,8 @@ export type ShareSheetProps = {
   onClose: () => void
   url: string
   title: string
+  /** Wrapped id — when present, scheduled-send controls are shown. */
+  wrappedId?: string
   className?: string
 }
 
@@ -36,10 +38,15 @@ export function ShareSheet({
   onClose,
   url,
   title,
+  wrappedId,
   className,
 }: ShareSheetProps) {
   const { toast } = useToast()
   const [copied, setCopied] = React.useState(false)
+  const [scheduledAt, setScheduledAt] = React.useState('')
+  const [scheduledTo, setScheduledTo] = React.useState('')
+  const [savingSchedule, setSavingSchedule] = React.useState(false)
+  const [existingSchedule, setExistingSchedule] = React.useState<string | null>(null)
 
   const message = `I made you a wrapped — "${title}". Open it: ${url}`
 
@@ -73,6 +80,75 @@ export function ShareSheet({
 
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`
   const emailUrl = `mailto:?subject=${encodeURIComponent(`${title} — Wrapped`)}&body=${encodeURIComponent(message)}`
+
+  // Fetch existing schedule when the sheet opens.
+  React.useEffect(() => {
+    if (!open || !wrappedId) return
+    void (async () => {
+      try {
+        const res = await fetch(`/api/wrapped/${wrappedId}`, { credentials: 'same-origin' })
+        if (!res.ok) return
+        const data = await res.json()
+        if (data?.wrapped?.scheduledSendAt) {
+          setExistingSchedule(data.wrapped.scheduledSendAt)
+        } else {
+          setExistingSchedule(null)
+        }
+      } catch {}
+    })()
+  }, [open, wrappedId])
+
+  const saveSchedule = async () => {
+    if (!wrappedId || !scheduledAt || !scheduledTo) return
+    setSavingSchedule(true)
+    try {
+      // datetime-local gives "2026-12-25T14:30" — convert to ISO
+      const iso = new Date(scheduledAt).toISOString()
+      const res = await fetch(`/api/wrapped/${wrappedId}/schedule`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          scheduledSendAt: iso,
+          scheduledSendTo: scheduledTo,
+        }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        throw new Error(data?.error?.message ?? 'Could not schedule')
+      }
+      const data = await res.json()
+      setExistingSchedule(data.scheduledSendAt)
+      toast({ title: 'Scheduled', description: `Email will send ${new Date(data.scheduledSendAt).toLocaleString()}` })
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'Could not schedule',
+        description: err instanceof Error ? err.message : 'Try again?',
+      })
+    } finally {
+      setSavingSchedule(false)
+    }
+  }
+
+  const cancelSchedule = async () => {
+    if (!wrappedId) return
+    setSavingSchedule(true)
+    try {
+      await fetch(`/api/wrapped/${wrappedId}/schedule`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ scheduledSendAt: null }),
+      })
+      setExistingSchedule(null)
+      setScheduledAt('')
+      setScheduledTo('')
+      toast({ title: 'Schedule cancelled' })
+    } finally {
+      setSavingSchedule(false)
+    }
+  }
 
   return (
     <AnimatePresence>
@@ -208,6 +284,74 @@ export function ShareSheet({
                 </button>
               ) : null}
             </div>
+
+            {/* Scheduled send — different from time capsule. The wrapped is
+                viewable immediately; this only schedules when the "delivered"
+                email goes out. */}
+            {wrappedId ? (
+              <div className="mt-5 rounded-xl border border-border bg-surface/40 p-4">
+                <div className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-brand-accent-2" />
+                  <h3 className="text-sm font-semibold">Schedule send</h3>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  The wrapped is viewable now. Pick when the delivery email goes out.
+                </p>
+                {existingSchedule ? (
+                  <p className="mt-2 rounded-md bg-brand/10 px-2 py-1 text-xs text-brand">
+                    Scheduled for {new Date(existingSchedule).toLocaleString()}
+                  </p>
+                ) : null}
+                <div className="mt-3 grid gap-2">
+                  <Label htmlFor="sched-to" className="text-xs">Recipient emails (comma-separated)</Label>
+                  <Input
+                    id="sched-to"
+                    type="email"
+                    multiple
+                    placeholder="mum@example.com, dad@example.com"
+                    value={scheduledTo}
+                    onChange={(e) => setScheduledTo(e.target.value)}
+                  />
+                  <Label htmlFor="sched-at" className="text-xs">Send at</Label>
+                  <Input
+                    id="sched-at"
+                    type="datetime-local"
+                    value={scheduledAt}
+                    onChange={(e) => setScheduledAt(e.target.value)}
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={saveSchedule}
+                      disabled={savingSchedule || !scheduledAt || !scheduledTo}
+                      className="h-8"
+                    >
+                      {savingSchedule ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Saving…
+                        </>
+                      ) : (
+                        'Schedule'
+                      )}
+                    </Button>
+                    {existingSchedule ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={cancelSchedule}
+                        disabled={savingSchedule}
+                        className="h-8"
+                      >
+                        Cancel schedule
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </motion.div>
         </motion.div>
       ) : null}

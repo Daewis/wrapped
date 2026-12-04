@@ -16,7 +16,7 @@
  */
 
 import * as React from 'react'
-import { Check, Clock, Loader2, Music, Plus, Trash2, AlertCircle } from 'lucide-react'
+import { Check, Clock, Loader2, Music, Plus, Trash2, AlertCircle, Mic, Sparkles } from 'lucide-react'
 import { copy } from '@/lib/copy'
 import { cn } from '@/lib/utils'
 import type { SlideDTO } from '@/lib/dto'
@@ -34,6 +34,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { MediaUploader, type UploadedMedia } from './media-uploader'
+import { SpotifyPicker, type SpotifyTrack } from './spotify-picker'
+import { useToast } from '@/hooks/use-toast'
 
 export type SlideEditorChange = {
   content?: unknown
@@ -135,6 +137,7 @@ type FormProps = {
   content: any
   media: SlideMedia[]
   wrappedId: string
+  slideId: string
   emitContent: (next: any) => void
   emitMedia: (next: SlideMedia[]) => void
 }
@@ -358,9 +361,45 @@ function VoiceNoteForm({
   content,
   media,
   wrappedId,
+  slideId,
   emitContent,
   emitMedia,
 }: FormProps) {
+  const [transcribing, setTranscribing] = React.useState(false)
+  const { toast } = useToast()
+
+  const transcribe = async () => {
+    if (!media[0]) {
+      toast({
+        variant: 'destructive',
+        title: 'No audio',
+        description: 'Upload a voice note first.',
+      })
+      return
+    }
+    setTranscribing(true)
+    try {
+      const res = await fetch(`/api/slides/${slideId}/transcribe`, {
+        method: 'POST',
+        credentials: 'same-origin',
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data?.error?.message ?? 'Transcription failed')
+      }
+      emitContent({ ...content, transcript: data.transcript })
+      toast({ title: 'Transcribed', description: 'Edit the transcript if needed.' })
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'Could not transcribe',
+        description: err instanceof Error ? err.message : copy.errors.generic,
+      })
+    } finally {
+      setTranscribing(false)
+    }
+  }
+
   return (
     <div className="grid gap-4">
       <div className="grid gap-2">
@@ -374,13 +413,37 @@ function VoiceNoteForm({
         />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="voice-transcript">Transcript</Label>
+        <div className="flex items-center justify-between">
+          <Label htmlFor="voice-transcript">Transcript</Label>
+          {media[0] ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={transcribe}
+              disabled={transcribing}
+              className="h-7 text-xs"
+            >
+              {transcribing ? (
+                <>
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Transcribing…
+                </>
+              ) : (
+                <>
+                  <Mic className="h-3 w-3" />
+                  Auto-transcribe
+                </>
+              )}
+            </Button>
+          ) : null}
+        </div>
         <Textarea
           id="voice-transcript"
           rows={6}
           maxLength={2000}
           value={content.transcript ?? ''}
-          placeholder="What you said, written out."
+          placeholder="What you said, written out — or click Auto-transcribe after uploading."
           onChange={(e) => emitContent({ ...content, transcript: e.target.value })}
         />
       </div>
@@ -485,6 +548,7 @@ function StatsForm({ content, emitContent }: FormProps) {
 function TopSongsForm({ content, emitContent }: FormProps) {
   const songs: { title: string; artist: string; embedUrl: string }[] =
     Array.isArray(content.songs) ? content.songs : []
+  const [spotifyOpen, setSpotifyOpen] = React.useState(false)
 
   const update = (
     i: number,
@@ -504,12 +568,41 @@ function TopSongsForm({ content, emitContent }: FormProps) {
     emitContent({ ...content, songs: songs.filter((_, idx) => idx !== i) })
   }
 
+  const addSpotifyTracks = (tracks: SpotifyTrack[]) => {
+    const room = 10 - songs.length
+    const toAdd = tracks.slice(0, room).map((t) => ({
+      title: t.title,
+      artist: t.artist,
+      embedUrl: t.embedUrl,
+    }))
+    emitContent({ ...content, songs: [...songs, ...toAdd] })
+  }
+
   return (
     <div className="grid gap-3">
       <div className="flex items-center justify-between">
         <Label>{copy.editor.fields.items}</Label>
         <span className="text-xs text-muted-foreground">{songs.length}/10</span>
       </div>
+
+      {/* Pull from Spotify button */}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setSpotifyOpen(true)}
+        disabled={songs.length >= 10}
+        className="w-fit"
+      >
+        <Sparkles className="h-4 w-4 text-success" />
+        Pull from Spotify
+      </Button>
+      <SpotifyPicker
+        open={spotifyOpen}
+        onClose={() => setSpotifyOpen(false)}
+        onAdd={addSpotifyTracks}
+      />
+
       <ul className="grid gap-2">
         {songs.map((s, i) => (
           <li
@@ -836,6 +929,7 @@ export function SlideEditor({ slide, wrappedId, onChange, saving }: SlideEditorP
             content={content}
             media={media}
             wrappedId={wrappedId}
+            slideId={slide.id}
             emitContent={emitContent}
             emitMedia={emitMedia}
           />

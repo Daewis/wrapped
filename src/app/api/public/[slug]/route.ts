@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
 import { handleApiError, jsonError, jsonOk } from '@/lib/api'
 import { toSlideDTO, toWrappedDTO, type WrappedDTO } from '@/lib/dto'
+import { processScheduledSends } from '@/lib/services/schedule'
 
 /**
  * GET /api/public/[slug]
@@ -29,6 +30,9 @@ export async function GET(
 ) {
   try {
     const { slug } = await params
+    // Lazily process any due scheduled sends (fire-and-forget, non-blocking).
+    // In production a cron job is the primary trigger; this is a safety net.
+    void processScheduledSends().catch(() => {})
     const wrapped = await db.wrapped.findUnique({
       where: { shareSlug: slug },
       include: { slides: { orderBy: { order: 'asc' } } },

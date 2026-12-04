@@ -36,6 +36,10 @@ import { X } from 'lucide-react'
 import { copy } from '@/lib/copy'
 import { SlideRenderer, type Slide } from '@/components/slides'
 import { useHaptics } from '@/hooks/use-haptics'
+import { useSlideTransition } from '@/lib/slide-transitions'
+import { AmbientSound, type Soundscape } from './ambient-sound'
+import { WatchTogetherPanel } from './watch-together-panel'
+import { WatchTogetherProvider } from './watch-together-provider'
 import type { OccasionTheme } from '@/templates'
 
 const DEFAULT_DURATION_MS = 6000
@@ -47,9 +51,28 @@ export type StoryViewerProps = {
   slides: Slide[]
   theme: OccasionTheme
   onClose?: () => void
+  /** Share slug — when present, the watch-together panel is shown. */
+  slug?: string
+  /** Ambient soundscape type. Omit to hide the ambient sound toggle. */
+  soundscape?: Soundscape
 }
 
-export function StoryViewer({ slides, theme, onClose }: StoryViewerProps) {
+// Map occasion → soundscape (used by callers that pass an occasion string).
+const OCCASION_SOUNSCAPE: Record<string, Soundscape> = {
+  year: 'pad',
+  christmas: 'bells',
+  newYear: 'shimmer',
+  birthday: 'marimba',
+  anniversary: 'pad',
+  graduation: 'horn',
+  custom: 'pad',
+}
+
+export function soundscapeForOccasion(occasion: string): Soundscape {
+  return OCCASION_SOUNSCAPE[occasion] ?? 'pad'
+}
+
+export function StoryViewer({ slides, theme, onClose, slug, soundscape }: StoryViewerProps) {
   const reduceMotion = useReducedMotion()
   const haptic = useHaptics()
   const [index, setIndex] = useState(0)
@@ -67,6 +90,7 @@ export function StoryViewer({ slides, theme, onClose }: StoryViewerProps) {
   const current = slides[index]
   const duration = current?.durationMs ?? DEFAULT_DURATION_MS
   const isLast = index === slides.length - 1
+  const slideVariants = useSlideTransition(current?.type ?? 'intro')
 
   const goNext = useCallback(() => {
     setIndex((i) => {
@@ -238,15 +262,16 @@ export function StoryViewer({ slides, theme, onClose }: StoryViewerProps) {
       role="dialog"
       aria-label="Story viewer"
     >
-      {/* Slide */}
+      {/* Slide — per-type transition variants */}
       <AnimatePresence mode="wait">
         <motion.div
           key={current.id}
-          initial={reduceMotion ? false : { opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={reduceMotion ? undefined : { opacity: 0, scale: 1.01 }}
-          transition={{ duration: 0.35, ease: 'easeOut' }}
+          variants={slideVariants}
+          initial="initial"
+          animate="animate"
+          exit="exit"
           className="absolute inset-0"
+          style={{ perspective: 1200, transformStyle: 'preserve-3d' }}
         >
           <SlideRenderer
             slide={current}
@@ -290,24 +315,33 @@ export function StoryViewer({ slides, theme, onClose }: StoryViewerProps) {
         })}
       </div>
 
-      {/* Close button */}
-      {onClose ? (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute top-3 right-3 z-30 grid place-items-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60"
-          style={{
-            top: 'calc(0.75rem + env(safe-area-inset-top))',
-            width: 44,
-            height: 44,
-            minWidth: 44,
-            minHeight: 44,
-          }}
-        >
-          <X size={20} />
-        </button>
-      ) : null}
+      {/* Close + ambient sound + watch-together controls (top-right cluster) */}
+      <div
+        className="absolute right-3 z-30 flex items-center gap-2"
+        style={{ top: 'calc(0.75rem + env(safe-area-inset-top))' }}
+      >
+        {soundscape ? <AmbientSound soundscape={soundscape} /> : null}
+        {slug ? (
+          <WatchTogetherProvider>
+            <WatchTogetherPanel
+              slug={slug}
+              currentSlide={index}
+              onSyncSlide={(i) => setIndex(i)}
+            />
+          </WatchTogetherProvider>
+        ) : null}
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="grid place-items-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60"
+            style={{ width: 44, height: 44, minWidth: 44, minHeight: 44 }}
+          >
+            <X size={20} />
+          </button>
+        ) : null}
+      </div>
 
       {/* Pause indicator */}
       {paused ? (

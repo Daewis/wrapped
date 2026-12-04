@@ -521,12 +521,13 @@ export default function EditWrappedPage() {
         />
       ) : null}
 
-      {/* Share sheet (QR + copy + WhatsApp + email) */}
+      {/* Share sheet (QR + copy + WhatsApp + email + scheduled send) */}
       <ShareSheet
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         url={typeof window !== 'undefined' ? `${window.location.origin}/w/${wrapped.shareSlug}` : `/w/${wrapped.shareSlug}`}
         title={wrapped.title}
+        wrappedId={wrapped.id}
       />
     </div>
   )
