@@ -1,0 +1,135 @@
+// Wrapped — Prisma schema
+//
+// Sandbox/dev uses SQLite so the app runs with zero external setup.
+// For production, swap the datasource to MongoDB Atlas:
+//
+//   datasource db {
+//     provider = "mongodb"
+//     url      = env("DATABASE_URL") // e.g. mongodb+srv://...
+//   }
+//
+// Notes on Mongo portability:
+//   - `String @id @default(cuid())` works in both providers (Mongo maps to _id).
+//   - Flexible slide content is stored as a JSON string field (`contentJson`).
+//     On Mongo you can switch this to `Json` for native object storage; the
+//     application layer already serialises/deserialises, so no logic changes.
+//   - Indexes below mirror the spec's Wrapped { status, unlockAt } index.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  passwordHash  String?
+  image         String?
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  ownedWrappeds Wrapped[] @relation("OwnerWrappeds")
+  accounts  Account[]
+  sessions  Session[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// A Wrapped is a story-style collection of slides for an occasion.
+model Wrapped {
+  id          String   @id @default(cuid())
+  ownerId     String
+  title       String
+  occasion    String   // year | christmas | newYear | birthday | anniversary | graduation | custom
+  templateId  String
+  themeJson   String   // serialised theme object (gradient, accent, fonts)
+  status      String   @default("draft") // draft | sealed | unlocked
+  unlockAt    DateTime?
+  unlockedAt  DateTime?
+
+  visibility      String @default("link") // private | link | public
+  shareSlug       String @unique
+  passwordHash    String?
+  allowContributions Boolean @default(false)
+  inviteToken     String?
+  inviteTokenExp  DateTime?
+
+  coverMediaUrl   String?
+  coverMediaPublicId String?
+  backgroundMusicUrl String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner  User    @relation("OwnerWrappeds", fields: [ownerId], references: [id], onDelete: Cascade)
+  slides Slide[]
+
+  @@index([ownerId])
+  // The unlock job's primary query: WHERE status = 'sealed' AND unlockAt <= now
+  @@index([status, unlockAt])
+}
+
+// Slides belong to a Wrapped. `contentJson` holds per-slide-type content
+// validated by Zod at the API layer (see src/lib/validators/slides.ts).
+model Slide {
+  id         String  @id @default(cuid())
+  wrappedId  String
+  order      Int
+  type       String  // intro | photoCollage | video | voiceNote | stats | topSongs | letter | quote | timeline | outro
+  contentJson String // serialised per-type content
+  mediaJson  String  // serialised array of { publicId, url, type, width, height }
+  musicUrl   String?
+  animation  String?
+  durationMs Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  wrapped Wrapped @relation(fields: [wrappedId], references: [id], onDelete: Cascade)
+
+  @@unique([wrappedId, order])
+  @@index([wrappedId])
+}
