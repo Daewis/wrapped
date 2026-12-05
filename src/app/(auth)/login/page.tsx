@@ -55,10 +55,12 @@ export default function LoginPage() {
         setSubmitting(false)
         return
       }
-      // Soft navigate to the dashboard.
-      router.push('/dashboard')
-      // router.refresh() so any cached `me` query refetches.
-      router.refresh()
+      // Small delay so the session cookie is fully written before we
+      // navigate to the auth-gated dashboard.
+      setTimeout(() => {
+        router.push('/dashboard')
+        router.refresh()
+      }, 200)
     } catch {
       setError(copy.auth.login.error)
       setSubmitting(false)

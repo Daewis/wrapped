@@ -63,8 +63,13 @@ export default function RegisterPage() {
         return
       }
       toast({ title: copy.toast.welcome })
-      router.push('/dashboard')
-      router.refresh()
+      // Small delay so the session cookie is fully written before we
+      // navigate to the auth-gated dashboard. Without this, the dashboard's
+      // useMe() can fire before the cookie settles and redirect to /login.
+      setTimeout(() => {
+        router.push('/dashboard')
+        router.refresh()
+      }, 200)
     } catch (err) {
       if (err instanceof ApiClientError && err.code === 'CONFLICT') {
         setError(copy.auth.register.error)

@@ -24,6 +24,12 @@ declare module 'next-auth' {
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: 'jwt', maxAge: 60 * 60 * 24 * 30 }, // 30 days
+  // Infer the host from the request so the session cookie is set for the
+  // correct domain (localhost in dev, the preview domain in the sandbox,
+  // the production domain in prod). Without this, a hardcoded NEXTAUTH_URL
+  // causes cookies to be set for the wrong domain → session never sticks →
+  // redirect loop on auth-gated pages.
+  trustHost: true,
   pages: {
     signIn: '/login',
     error: '/login',
